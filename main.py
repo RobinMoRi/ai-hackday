@@ -2,6 +2,7 @@ import typer
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.prompt import Prompt
 
 from agent import Agent
 
@@ -10,9 +11,10 @@ console = Console()
 
 
 @app.command()
-def search(query: str, verbose: bool = False):
+def search(verbose: bool = False):
+    prompt = Prompt.ask("\nHi! :wave: What's on your mind?\n")
     agent = Agent()
-    answer = agent.run(query, verbose=verbose)
+    answer = agent.run(prompt, verbose=verbose)
     if answer:
         console.print(Panel(Markdown(answer), title="Answer", border_style="green"))
     else:

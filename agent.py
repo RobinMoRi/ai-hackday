@@ -6,6 +6,7 @@ import httpx
 import typer
 from bs4 import BeautifulSoup
 from ddgs import DDGS
+from ddgs.exceptions import DDGSException
 from openai import OpenAI
 from pocketflow import Flow, Node
 from pydantic import BaseModel, Field, computed_field
@@ -55,13 +56,13 @@ class DecideActionLLMResponse(BaseModel):
     action: DecideActionEnum = Field(description="The action to take")
     reason: str = Field(description="Why you chose this action")
     search_query: str | None = Field(
-        description="The specific search query if action is search"
+        description="The specific search query if next action is search"
     )
     user_query: str | None = Field(
-        description="The query to ask the user if action is user_input"
+        description="The query to ask the user if next action is user_input"
     )
     web_page_url: str | None = Field(
-        description="The URL to read if action is read_web_page"
+        description="The URL to read if next action is web_page"
     )
 
 
@@ -120,7 +121,7 @@ class DecideAction(Node):
             response = call_llm(prompt=prompt, response_model=DecideActionLLMResponse)
         if inputs.verbose:
             console.log(
-                f":thought_balloon: [bright_black]\n{response.thinking} [/bright_black]"
+                f":thought_balloon: [bright_black]{response.thinking}[/bright_black]"
             )
 
         return response
@@ -153,7 +154,11 @@ class SearchWeb(Node):
             if inputs.verbose
             else nullcontext()
         ):
-            results = search_client.text(inputs.search_query, max_results=5)
+            try:
+                results = search_client.text(inputs.search_query, max_results=5)
+            except DDGSException as e:
+                console.log(f"Error searching the web: {e}")
+                results = []
         if inputs.verbose:
             console.log(f"Search complete for '{inputs.search_query}'")
         return f"Results for: {inputs.search_query}\n{SearchWebApiResponse(results=results).formatted}"
@@ -161,13 +166,15 @@ class SearchWeb(Node):
     def post(self, shared, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
         # Store the search results in our shared whiteboard
-        previous = shared_model.context or ""
+
         shared_model.context = (
-            previous
+            shared_model.context
             + "\n\nSEARCH: "
             + (shared_model.search_query or "")
             + "\nRESULTS: "
             + exec_res
+            if len(exec_res) > 0
+            else "No results found"
         )
 
         # Write back in place
@@ -279,6 +286,8 @@ class WebPage(Node):
             else nullcontext()
         ):
             response = httpx.get(web_page_url)
+
+        console.log(f":white_check_mark: Done reading web page {web_page_url}")
         soup = BeautifulSoup(response.text, "html.parser")
         return soup.get_text()
 
@@ -289,6 +298,9 @@ class WebPage(Node):
             + f"\n\nWEB PAGE FOR URL {shared_model.web_page_url}: "
             + exec_res
         )
+        shared.clear()
+        shared.update(shared_model.model_dump())
+        return CommonAcionEnum.DECIDE
 
 
 class Agent:
@@ -314,6 +326,8 @@ class Agent:
 
         # Flow
         self.flow = Flow(start=self.decide)
+
+        console.log(f"Using model: {settings.model}")
 
     def run(self, query: str, verbose: bool = False):
         shared_dict = Shared(question=query, verbose=verbose).model_dump()
