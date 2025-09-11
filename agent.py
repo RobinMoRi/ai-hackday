@@ -224,7 +224,7 @@ class LocationSearchNode(BaseNode):
 
 class UserInputNode(BaseNode):
     def exec(self, inputs: Shared):
-        return typer.prompt(inputs.user_query + "\n\n>>")
+        return typer.prompt(inputs.user_query + "\n\n", prompt_suffix=">>")
 
     def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)

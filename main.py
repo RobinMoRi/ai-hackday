@@ -38,7 +38,8 @@ def search(verbose: bool = False):
                             border_style="bright_black",
                         )
                     )
-                    prompt = Prompt.ask(f"\n{follow_up_question}\n")
+                    follow_up = follow_up_question if follow_up_question else ""
+                    prompt = Prompt.ask(f"\n{follow_up}\n")
                 else:
                     console.print(
                         Panel(
