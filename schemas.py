@@ -40,7 +40,11 @@ class Shared(BaseModel):
 
 
 class DecisionNodeLLMResponse(BaseModel):
-    thinking: str = Field(..., description="Your step-by-step reasoning process")
+    thinking: str = Field(
+        ...,
+        description="Your step-by-step reasoning process. Max 600 characters. Avoid double quotes.",
+        max_length=600,
+    )
     action: DecisionNodeAction = Field(..., description="The action to take")
     reason: str = Field(..., description="Why you chose this action")
     search_query: str | None = Field(

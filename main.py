@@ -17,8 +17,8 @@ def search(verbose: bool = False):
     agent = Agent()
     console.print(
         Panel(
-            renderable=Markdown(
-                welcome_message.format(model=settings.model, app_name=settings.app_name)
+            renderable=welcome_message.format(
+                model=settings.model, app_name=settings.app_name
             ),
             border_style="green",
             title_align="left",
@@ -28,24 +28,36 @@ def search(verbose: bool = False):
     try:
         prompt = Prompt.ask("\nHi! :wave: What's on your mind?\n")
         while True:
-            answer, follow_up_question = agent.run(prompt, verbose=verbose)
-            if answer:
-                console.print(
-                    Panel(
-                        renderable=Markdown(answer),
-                        title="Answer",
-                        border_style="bright_black",
+            try:
+                answer, follow_up_question = agent.run(prompt, verbose=verbose)
+                if answer:
+                    console.print(
+                        Panel(
+                            renderable=Markdown(answer),
+                            title="Answer",
+                            border_style="bright_black",
+                        )
                     )
-                )
-                prompt = Prompt.ask(f"\n{follow_up_question}\n")
-            else:
+                    prompt = Prompt.ask(f"\n{follow_up_question}\n")
+                else:
+                    console.print(
+                        Panel(
+                            "[yellow]No answer produced[/yellow]",
+                            title="Answer",
+                            border_style="red",
+                        )
+                    )
+            except Exception as e:
                 console.print(
                     Panel(
-                        "[yellow]No answer produced[/yellow]",
-                        title="Answer",
+                        renderable=f"[red]An error occurred:[/red] {e}",
+                        title="Error",
                         border_style="red",
                     )
                 )
+                agent.reset()
+                prompt = Prompt.ask("\nLet's start over. What would you like to ask?\n")
+
     except KeyboardInterrupt:
         console.print("\n[bright_black]Goodbye![/bright_black]")
 

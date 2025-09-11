@@ -55,22 +55,21 @@ def render(
 
 
 welcome_message = """
-**{app_name}**
-
-Research-Oriented Bot & Insight Navigator
+[bold]{app_name}[/bold]
+[bright_black]Research-Oriented Bot & Insight Navigator[/bright_black]
 
 
 This is my contribution to the September Odevo AI Hackday. 
 The project is built using the following tools:
 
-- [PocketFlow](https://github.com/The-Pocket/PocketFlow): LLM framework
-- [Typer](https://typer.tiangolo.com/): CLI app
-- [Rich](https://rich.readthedocs.io/en/stable/): Console output formatting
-- [DDGS](https://github.com/deedy5/ddgs): Web search
-- [OpenAI](https://github.com/openai/openai-python): LLM calls
+* PocketFlow: [bright_black]LLM framework[/bright_black]
+* Typer: [bright_black]CLI app[/bright_black]
+* Rich: [bright_black]Console output formatting[/bright_black]
+* DDGS: [bright_black]Web search[/bright_black]
+* OpenAI: [bright_black]LLM calls[/bright_black]
 
-Using model: {model}
+Using model: [bold]{model}[/bold]
 
 
-Press Ctrl+C to exit
+[bright_black]Press Ctrl+C to exit[/bright_black]
 """

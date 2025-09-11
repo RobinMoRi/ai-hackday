@@ -174,14 +174,13 @@ class WebSearchNode(BaseNode):
             if shared_model.search_query not in shared_model.search_history:
                 shared_model.search_history.append(shared_model.search_query)
 
-        if exec_res:
-            shared_model.context = (
-                shared_model.context
-                + "\n\nSEARCH: "
-                + (shared_model.search_query or "")
-                + "\nRESULTS: "
-                + exec_res
-            )
+        shared_model.context = (
+            shared_model.context
+            + "\n\nSEARCH: "
+            + (shared_model.search_query or "")
+            + "\nRESULTS: "
+            + (exec_res if len(exec_res) > 0 else "No results found")
+        )
 
         self.update_shared(shared, shared_model)
         return CommonAction.DECIDE
@@ -225,15 +224,12 @@ class LocationSearchNode(BaseNode):
 
 class UserInputNode(BaseNode):
     def exec(self, inputs: Shared):
-        return typer.prompt(inputs.user_query)
+        return typer.prompt(inputs.user_query + "\n\n>>")
 
     def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
         shared_model.context = (
-            shared_model.context
-            + "\n\nUSER INPUT: "
-            + f"User query: '{exec_res}'"
-            + "\n\nUSER INPUT: "
+            shared_model.context + "\n\nUSER INPUT: " + f"User query: '{exec_res}'"
         )
         self.update_shared(shared, shared_model)
         return CommonAction.DECIDE

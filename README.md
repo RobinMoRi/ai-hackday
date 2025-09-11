@@ -16,7 +16,7 @@ Minimalistic framework for building graphs
   - `exec`: Execute the job (i.e. api/llm request, ...)
   - `post`: Write to shared store and tell where to go next in the flow
 - **Flow**: Builds the connections between the nodes.
-- **Shared store**:
+- **Shared store**: Self-explanatory :) holds common variables between the nodes.
 
 ### Hackday pocketflow graph
 
@@ -26,8 +26,7 @@ stateDiagram-v2
     Decision --> WebSearch
     Decision --> Location
     Decision --> UserInput
-    WebSearch --> DecideReadPage
-    DecideReadPage --> ReadWebPage
+    Decision --> ReadWebPage
 
 
 
