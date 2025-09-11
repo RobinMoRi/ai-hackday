@@ -50,5 +50,28 @@ Question: {question}
 Research: {context}
 
 ## YOUR ANSWER:
-Provide a comprehensive answer using the research results.
+Provide a comprehensive answer using the research results. Any links must be formatted using the Rich Console Markup language.
+Example: [link=URL]text[/link]
+
+"""
+
+
+welcome_message = """
+[bold]R.O.B.I.N.[/bold]
+[bright_black]Research-Oriented Bot & Insight Navigator[/bright_black]
+
+
+This is my contribution to the September Odevo AI Hackday. 
+The project is built using the following tools:
+
+- [link=https://github.com/The-Pocket/PocketFlow]PocketFlow[/link]: [bright_black]LLM framework[/bright_black]
+- [link=https://typer.tiangolo.com/]Typer[/link]: [bright_black]Library for building CLI apps[/bright_black]
+- [link=https://rich.readthedocs.io/en/stable/]Rich[/link]: [bright_black]Library for formatting console output[/bright_black]
+- [link=https://github.com/deedy5/ddgs]DDGS[/link]: [bright_black]Library for web search[/bright_black]
+- [link=https://github.com/openai/openai-python]OpenAI[/link]: [bright_black]Library for LLM calls[/bright_black]
+
+[bright_black]Using model:[/bright_black] {model}
+
+
+[bright_black]Press Ctrl+C to exit[/bright_black]
 """

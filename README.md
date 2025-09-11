@@ -3,6 +3,12 @@
 LLM Agents are graphs...
 Minimalistic framework for building graphs
 
+### Tools and frameworks
+
+- `Pocketflow`
+- `Typer`
+- `Rich`
+
 ### Glossary
 
 - **Node**: Defines the current behaviour. For example, a decision node might be responsible for which node should be the next one. Another node might be responsible for calling an external API.
@@ -15,16 +21,16 @@ Minimalistic framework for building graphs
 ### Hackday pocketflow graph
 
 ```mermaid
-
 stateDiagram-v2
     [*] --> Decision
     Decision --> WebSearch
     Decision --> Location
     Decision --> UserInput
-    Decision --> ReadWebPage
+    WebSearch --> DecideReadPage
+    DecideReadPage --> ReadWebPage
 
 
-    WebSearch --> Decision
+
     Location --> Decision
     UserInput --> Decision
     ReadWebPage --> Decision
@@ -32,5 +38,4 @@ stateDiagram-v2
 
     Decision --> Answer
     Answer --> [*]
-
 ```

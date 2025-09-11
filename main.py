@@ -5,6 +5,8 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 
 from agent import Agent
+from prompts import welcome_message
+from settings import settings
 
 app = typer.Typer()
 console = Console()
@@ -12,19 +14,33 @@ console = Console()
 
 @app.command()
 def search(verbose: bool = False):
-    prompt = Prompt.ask("\nHi! :wave: What's on your mind?\n")
     agent = Agent()
-    answer = agent.run(prompt, verbose=verbose)
-    if answer:
-        console.print(Panel(Markdown(answer), title="Answer", border_style="green"))
-    else:
-        console.print(
-            Panel(
-                "[yellow]No answer produced[/yellow]",
-                title="Answer",
-                border_style="red",
-            )
+    console.print(
+        Panel.fit(
+            welcome_message.format(model=settings.model),
+            border_style="green",
+            title_align="left",
         )
+    )
+    try:
+        prompt = Prompt.ask("\nHi! :wave: What's on your mind?\n")
+        while True:
+            answer, follow_up_question = agent.run(prompt, verbose=verbose)
+            if answer:
+                console.print(
+                    Panel(Markdown(answer), title="Answer", border_style="bright_black")
+                )
+                prompt = Prompt.ask(f"\n{follow_up_question}\n")
+            else:
+                console.print(
+                    Panel(
+                        "[yellow]No answer produced[/yellow]",
+                        title="Answer",
+                        border_style="red",
+                    )
+                )
+    except KeyboardInterrupt:
+        console.print("\n[bright_black]Goodbye![/bright_black]")
 
 
 if __name__ == "__main__":

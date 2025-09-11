@@ -1,169 +1,156 @@
 from contextlib import nullcontext
-from enum import StrEnum
-from typing import Type, TypeVar
+from typing import Callable, ParamSpec, Type, TypeVar
 
 import httpx
 import typer
 from bs4 import BeautifulSoup
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
-from openai import OpenAI
 from pocketflow import Flow, Node
-from pydantic import BaseModel, Field, computed_field
 from rich.console import Console
 
-from api import IPInfo, IPInfoResponse
-from prompt import answer_question_prompt, decide_action_prompt
-from settings import settings
-
-T = TypeVar("T")
-
-openai_client = OpenAI(
-    api_key=settings.openai_api_key,
+from api import IPInfo, IPInfoResponse, OpenAIClient
+from prompts import answer_question_prompt, decide_action_prompt
+from schemas import (
+    AnswerAction,
+    AnswerNodeLLMResponse,
+    CommonAction,
+    DecisionNodeAction,
+    DecisionNodeLLMResponse,
+    SearchWebApiResponse,
+    Shared,
 )
 
+openai_client = OpenAIClient()
 console = Console()
 
-
-class DecideActionEnum(StrEnum):
-    SEARCH = "search"
-    ANSWER = "answer"
-    LOCATION = "location"
-    USER_INPUT = "user_input"
-    WEB_PAGE = "web_page"
+T = TypeVar("T")
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
-class CommonAcionEnum(StrEnum):
-    DECIDE = "decide"
+def format_message(message: str, color: str | None = None, emoji: str | None = None):
+    if emoji:
+        message = f"{emoji} {message}"
+    if color:
+        message = f"[{color}]{message}"
+    return f"{message}\n"
 
 
-class AnswerQuestionActionEnum(StrEnum):
-    DONE = "done"
-
-
-class Shared(BaseModel):
-    question: str
-    verbose: bool = False
-    context: str = ""
-    search_query: str | None = None
-    answer: str | None = None
-    user_query: str | None = None
-    web_page_url: str | None = None
-
-
-class DecideActionLLMResponse(BaseModel):
-    thinking: str = Field(description="Your step-by-step reasoning process")
-    action: DecideActionEnum = Field(description="The action to take")
-    reason: str = Field(description="Why you chose this action")
-    search_query: str | None = Field(
-        description="The specific search query if next action is search"
-    )
-    user_query: str | None = Field(
-        description="The query to ask the user if next action is user_input"
-    )
-    web_page_url: str | None = Field(
-        description="The URL to read if next action is web_page"
-    )
-
-
-class SearchWebResult(BaseModel):
-    title: str
-    body: str
-    href: str
-
-
-class AnswerQuestionLLMResponse(BaseModel):
-    answer: str = Field(description="The answer to the question")
-
-
-class SearchWebApiResponse(BaseModel):
-    results: list[SearchWebResult]
-
-    @computed_field
-    @property
-    def formatted(self) -> str:
-        return (
-            "\n".join(
-                [
-                    f"- {result.title} ({result.href}): {result.body}"
-                    for result in self.results
-                ]
-            )
-            + "\n"
-        )
-
-
-def call_llm(
-    prompt: str,
-    response_model: Type[T],
-) -> T:
-    response = openai_client.responses.parse(
-        model=settings.model,
-        input=prompt,
-        text_format=response_model,
-    )
-    return response.output_parsed
-
-
-class DecideAction(Node):
+class BaseNode(Node):
     def prep(self, shared) -> Shared:
         return Shared(**shared)
 
+    def call_llm(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_model: Type[T],
+    ) -> T:
+        return openai_client.parse(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            response_model=response_model,
+        )
+
+    def update_shared(self, old_shared: dict, new_shared: Shared):
+        old_shared.clear()
+        old_shared.update(new_shared.model_dump())
+
+    def log(self, message: str, color: str | None = None, emoji: str | None = None):
+        return console.log(format_message(message, color, emoji))
+
+    def status(self, message: str, color: str | None = None, emoji: str | None = None):
+        return console.status(format_message(message, color, emoji))
+
+    def log_call(
+        self,
+        status: str,
+        shared: Shared,
+        func: Callable[P, R],
+        color: str = "",
+        emoji: str = "",
+        *args: P.args,
+        **kwargs: P.kwargs,
+    ) -> R:
+        if shared.verbose:
+            with self.status(status, color=color, emoji=emoji):
+                response = func(*args, **kwargs)
+            return response
+        return func(*args, **kwargs)
+
+
+class DecisionNode(BaseNode):
     def exec(self, inputs: Shared):
         prompt = decide_action_prompt.format(
             question=inputs.question, context=inputs.context
         )
-        with (
-            console.status("[bold green]Deciding next action...")
-            if inputs.verbose
-            else nullcontext()
-        ):
-            response = call_llm(prompt=prompt, response_model=DecideActionLLMResponse)
+        response = self.log_call(
+            status="Thinking...",
+            color="bold green",
+            shared=inputs,
+            func=self.call_llm,
+            system_prompt=prompt,
+            user_prompt="",
+            response_model=DecisionNodeLLMResponse,
+        )
+
         if inputs.verbose:
-            console.log(
-                f":thought_balloon: [bright_black]{response.thinking}[/bright_black]"
+            self.log(
+                message=response.thinking,
+                color="bright_black",
+                emoji=":thought_balloon:",
             )
 
         return response
 
-    def post(self, shared, _, exec_res: DecideActionLLMResponse):
+    def post(self, shared: dict, _, exec_res: DecisionNodeLLMResponse):
         # If the LLM decided to search, save the search query
         shared_model = Shared.model_validate(shared)
-        if exec_res.action == DecideActionEnum.SEARCH:
+        if exec_res.action == DecisionNodeAction.SEARCH:
             shared_model.search_query = exec_res.search_query
-        if exec_res.action == DecideActionEnum.USER_INPUT:
+        if exec_res.action == DecisionNodeAction.USER_INPUT:
             shared_model.user_query = exec_res.user_query
-        if exec_res.action == DecideActionEnum.WEB_PAGE:
+        if exec_res.action == DecisionNodeAction.WEB_PAGE:
             shared_model.web_page_url = exec_res.web_page_url
+
         # Write back in place so the original dict mutates
-        shared.clear()
-        shared.update(shared_model.model_dump())
+        self.update_shared(shared, shared_model)
 
         # Decide which action to take next
         return exec_res.action
 
 
-class SearchWeb(Node):
-    def prep(self, shared) -> Shared:
-        return Shared(**shared)
-
+class WebSearchNode(BaseNode):
     def exec(self, inputs: Shared) -> str:
         search_client = DDGS()
-        with (
-            console.status("[bold green]Searching the web...")
-            if inputs.verbose
-            else nullcontext()
-        ):
-            try:
-                results = search_client.text(inputs.search_query, max_results=5)
-            except DDGSException as e:
-                console.log(f"Error searching the web: {e}")
-                results = []
+
+        try:
+            results = self.log_call(
+                status="Searching the web...",
+                color="bold green",
+                shared=inputs,
+                func=search_client.text,
+                query=inputs.search_query,
+                max_results=10,
+            )
+        except DDGSException as e:
+            self.log(
+                message=f"Error searching the web: {e}",
+                color="bold yellow",
+                emoji=":x:",
+            )
+            results = []
+
         if inputs.verbose:
-            console.log(f"Search complete for '{inputs.search_query}'")
+            self.log(
+                message=f"Search complete for '{inputs.search_query}'",
+                emoji=":white_check_mark:",
+            )
+
         return f"Results for: {inputs.search_query}\n{SearchWebApiResponse(results=results).formatted}"
 
-    def post(self, shared, prep_res, exec_res: str):
+    def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
         # Store the search results in our shared whiteboard
 
@@ -177,33 +164,30 @@ class SearchWeb(Node):
             else "No results found"
         )
 
-        # Write back in place
-        shared.clear()
-        shared.update(shared_model.model_dump())
-
+        self.update_shared(shared, shared_model)
         # Always go back to the decision node after searching
-        return CommonAcionEnum.DECIDE
+        return CommonAction.DECIDE
 
 
-class LocationSearch(Node):
-    def prep(self, shared):
-        return Shared(**shared)
-
+class LocationSearchNode(BaseNode):
     def exec(self, inputs: Shared):
         ip_info = IPInfo()
-        with (
-            console.status("[bold green]Getting user location...")
-            if inputs.verbose
-            else nullcontext()
-        ):
-            ip_info = ip_info.get_ip_info()
+
+        ip_info = self.log_call(
+            status="Getting user location...",
+            color="bold green",
+            shared=inputs,
+            func=ip_info.get_ip_info,
+        )
+
         if inputs.verbose:
-            console.log(
-                f"User is located in: '{ip_info.region}'. Date and time: '{ip_info.datetime}'"
+            self.log(
+                message=f"User is located in: '{ip_info.region}'. Date and time: '{ip_info.datetime}'",
             )
+
         return ip_info
 
-    def post(self, shared, prep_res, exec_res: IPInfoResponse):
+    def post(self, shared: dict, prep_res, exec_res: IPInfoResponse):
         shared_model = Shared.model_validate(shared)
         # Store the search results in our shared whiteboard
         shared_model.context = (
@@ -216,52 +200,16 @@ class LocationSearch(Node):
             + f"Date and time: '{exec_res.datetime}'"
         )
 
-        # Write back in place
-        shared.clear()
-        shared.update(shared_model.model_dump())
+        self.update_shared(shared, shared_model)
 
-        # Always go back to the decision node after searching
-        return CommonAcionEnum.DECIDE
+        return CommonAction.DECIDE
 
 
-class AnswerQuestion(Node):
-    def prep(self, shared):
-        return Shared(**shared)
-
-    def exec(self, inputs: Shared):
-        # Ask the LLM to create a helpful answer based on our research
-        prompt = answer_question_prompt.format(
-            question=inputs.question, context=inputs.context
-        )
-        with (
-            console.status("[bold green]Drafting answer...")
-            if inputs.verbose
-            else nullcontext()
-        ):
-            response = call_llm(prompt=prompt, response_model=AnswerQuestionLLMResponse)
-        return response
-
-    def post(self, shared, prep_res, exec_res: AnswerQuestionLLMResponse):
-        # Save the answer in our shared whiteboard
-        shared_model = Shared.model_validate(shared)
-        shared_model.answer = exec_res.answer
-
-        # Write back in place
-        shared.clear()
-        shared.update(shared_model.model_dump())
-
-        # We're done! No need to continue the flow.
-        return AnswerQuestionActionEnum.DONE
-
-
-class UserInput(Node):
-    def prep(self, shared):
-        return Shared(**shared)
-
+class UserInputNode(BaseNode):
     def exec(self, inputs: Shared):
         return typer.prompt(inputs.user_query)
 
-    def post(self, shared, prep_res, exec_res: str):
+    def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
         shared_model.context = (
             shared_model.context
@@ -269,73 +217,120 @@ class UserInput(Node):
             + f"User query: '{exec_res}'"
             + "\n\nUSER INPUT: "
         )
-        shared.clear()
-        shared.update(shared_model.model_dump())
-        return CommonAcionEnum.DECIDE
+        self.update_shared(shared, shared_model)
+        return CommonAction.DECIDE
 
 
-class WebPage(Node):
-    def prep(self, shared):
-        return Shared(**shared)
-
+class WebPageNode(BaseNode):
     def exec(self, inputs: Shared):
         web_page_url = inputs.web_page_url
-        with (
-            console.status("[bold green]Reading web page...")
-            if inputs.verbose
-            else nullcontext()
-        ):
-            response = httpx.get(web_page_url)
 
-        console.log(f":white_check_mark: Done reading web page {web_page_url}")
+        response = self.log_call(
+            status="Reading web page...",
+            shared=inputs,
+            func=httpx.get,
+            url=web_page_url,
+        )
+
+        if inputs.verbose:
+            self.log(
+                message=f"Done reading web page {web_page_url}",
+                emoji=":white_check_mark:",
+            )
+
         soup = BeautifulSoup(response.text, "html.parser")
         return soup.get_text()
 
-    def post(self, shared, prep_res, exec_res: str):
+    def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
         shared_model.context = (
             shared_model.context
             + f"\n\nWEB PAGE FOR URL {shared_model.web_page_url}: "
             + exec_res
         )
-        shared.clear()
-        shared.update(shared_model.model_dump())
-        return CommonAcionEnum.DECIDE
+        self.update_shared(shared, shared_model)
+        return CommonAction.DECIDE
+
+
+class AnswerNode(BaseNode):
+    def exec(self, inputs: Shared):
+        # Ask the LLM to create a helpful answer based on our research
+        prompt = answer_question_prompt.format(
+            question=inputs.question, context=inputs.context
+        )
+
+        response = self.log_call(
+            status="Drafting answer...",
+            shared=inputs,
+            func=self.call_llm,
+            system_prompt=prompt,
+            user_prompt="",
+            response_model=AnswerNodeLLMResponse,
+        )
+
+        return response
+
+    def post(self, shared: dict, prep_res, exec_res: AnswerNodeLLMResponse):
+        # Save the answer in our shared whiteboard
+        shared_model = Shared.model_validate(shared)
+        shared_model.answer = exec_res.answer
+        shared_model.follow_up_question = exec_res.follow_up_question
+
+        self.update_shared(shared, shared_model)
+
+        # We're done! No need to continue the flow.
+        return AnswerAction.DONE
 
 
 class Agent:
     def __init__(self):
         # Nodes
-        self.decide = DecideAction()
-        self.search = SearchWeb()
-        self.answer = AnswerQuestion()
-        self.location = LocationSearch()
-        self.user_input = UserInput()
-        self.web_page = WebPage()
+        self.decide = DecisionNode()
+        self.search = WebSearchNode()
+        self.answer = AnswerNode()
+        self.location = LocationSearchNode()
+        self.user_input = UserInputNode()
+        self.web_page = WebPageNode()
 
         # Connections
-        self.decide - DecideActionEnum.SEARCH >> self.search
-        self.decide - DecideActionEnum.ANSWER >> self.answer
-        self.decide - DecideActionEnum.LOCATION >> self.location
-        self.decide - DecideActionEnum.USER_INPUT >> self.user_input
-        self.decide - DecideActionEnum.WEB_PAGE >> self.web_page
-        self.search - CommonAcionEnum.DECIDE >> self.decide
-        self.location - CommonAcionEnum.DECIDE >> self.decide
-        self.user_input - CommonAcionEnum.DECIDE >> self.decide
-        self.web_page - CommonAcionEnum.DECIDE >> self.decide
+        self.decide - DecisionNodeAction.SEARCH >> self.search
+        self.decide - DecisionNodeAction.ANSWER >> self.answer
+        self.decide - DecisionNodeAction.LOCATION >> self.location
+        self.decide - DecisionNodeAction.USER_INPUT >> self.user_input
+        self.decide - DecisionNodeAction.WEB_PAGE >> self.web_page
+        self.search - CommonAction.DECIDE >> self.decide
+        self.location - CommonAction.DECIDE >> self.decide
+        self.user_input - CommonAction.DECIDE >> self.decide
+        self.web_page - CommonAction.DECIDE >> self.decide
 
         # Flow
         self.flow = Flow(start=self.decide)
 
-        console.log(f"Using model: {settings.model}")
+        # Shared dict
+        self.shared_dict: dict | None = None
+
+    def reset(self):
+        self.shared_dict = Shared(verbose=False).model_dump()
+        self.flow = Flow(start=self.decide)
 
     def run(self, query: str, verbose: bool = False):
-        shared_dict = Shared(question=query, verbose=verbose).model_dump()
+        if not self.shared_dict:
+            self.shared_dict = Shared(question=query, verbose=verbose).model_dump()
+        else:
+            shared_model = Shared.model_validate(self.shared_dict)
+            shared_model.clear_transient()
+            shared_model.question = query
+            shared_model.verbose = verbose or shared_model.verbose
+            self.shared_dict.clear()
+            self.shared_dict.update(shared_model.model_dump())
+
         with (
             console.status("[bold green]Running agent...")
             if not verbose
             else nullcontext()
         ):
             flow = Flow(start=self.decide)
-            flow.run(shared_dict)
-        return shared_dict.get("answer")
+            flow.run(self.shared_dict)
+        return self.shared_dict.get("answer"), self.shared_dict.get(
+            "follow_up_question"
+        )
