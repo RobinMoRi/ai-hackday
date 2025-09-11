@@ -21,6 +21,7 @@ from schemas import (
     SearchWebApiResponse,
     Shared,
 )
+from settings import settings
 
 openai_client = OpenAIClient()
 console = Console()
@@ -55,6 +56,9 @@ class BaseNode(Node):
         )
 
     def update_shared(self, old_shared: dict, new_shared: Shared):
+        # Cap context to most recent N chars
+        if new_shared.context and len(new_shared.context) > settings.context_max_length:
+            new_shared.context = new_shared.context[-settings.context_max_length :]
         old_shared.clear()
         old_shared.update(new_shared.model_dump())
 

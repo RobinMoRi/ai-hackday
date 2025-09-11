@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(alias="OPENAI_API_KEY")
     model: str = "gpt-4o-mini"
     ipinfo_url: str = "https://ipinfo.io/json"
+    context_max_length: int = 12000
 
     langfuse_secret_key: str = Field(alias="LANGFUSE_SECRET_KEY")
     langfuse_public_key: str = Field(alias="LANGFUSE_PUBLIC_KEY")
