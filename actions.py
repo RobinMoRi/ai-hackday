@@ -39,7 +39,7 @@ ACTION_SPACE: List[ActionSpec] = [
     ),
     ActionSpec(
         key=DecisionNodeAction.LOCATION,
-        description="Get the user's location and time",
+        description="Get the user's location and time. Never prompt the user for this information. Use this action directly.",
         params=[],
     ),
     ActionSpec(

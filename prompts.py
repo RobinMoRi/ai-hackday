@@ -20,6 +20,7 @@ class Rendered(BaseModel):
 
 class GlobalCtx(BaseModel):
     model: str = Field(default_factory=lambda: settings.model)
+    app_name: str = Field(default_factory=lambda: settings.app_name)
     now_iso: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
