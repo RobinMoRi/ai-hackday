@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+
 import typer
 from rich.console import Console
 from rich.markdown import Markdown
@@ -5,7 +7,9 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 
 from agent import Agent
-from prompts import welcome_message
+from api import OpenAIClient
+from prompts import render, welcome_message
+from schemas import IntroductionNodeLLMResponse, Shared
 from settings import settings
 
 app = typer.Typer()
@@ -15,6 +19,8 @@ console = Console()
 @app.command()
 def search(verbose: bool = False):
     agent = Agent()
+    openai_client = OpenAIClient()
+
     console.print(
         Panel(
             renderable=welcome_message.format(
@@ -26,7 +32,14 @@ def search(verbose: bool = False):
         )
     )
     try:
-        prompt = Prompt.ask("\nHi! :wave: What's on your mind?\n")
+        rendered = render("introduction", Shared())
+        with console.status("Initializing...") if verbose else nullcontext():
+            response = openai_client.parse(
+                system_prompt=rendered.system,
+                user_prompt=rendered.user,
+                response_model=IntroductionNodeLLMResponse,
+            )
+        prompt = Prompt.ask(f"\n{response.greeting}\n")
         while True:
             try:
                 answer, follow_up_question = agent.run(prompt, verbose=verbose)

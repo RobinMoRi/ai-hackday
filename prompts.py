@@ -37,6 +37,7 @@ _env = Environment(
 _TEMPLATES: dict[str, Tuple[str, str]] = {
     "decision": ("decision/system.j2", "decision/user.j2"),
     "answer": ("answer/system.j2", "answer/user.j2"),
+    "introduction": ("introduction/system.j2", "introduction/user.j2"),
 }
 
 

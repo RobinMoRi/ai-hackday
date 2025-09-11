@@ -148,7 +148,7 @@ class WebSearchNode(BaseNode):
                 shared=inputs,
                 func=search_client.text,
                 query=inputs.search_query,
-                max_results=10,
+                max_results=5,
             )
         except DDGSException as e:
             self.log(

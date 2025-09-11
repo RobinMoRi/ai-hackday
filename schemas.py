@@ -21,7 +21,7 @@ class AnswerAction(StrEnum):
 
 
 class Shared(BaseModel):
-    question: str
+    question: str = ""
     verbose: bool = False
     context: str = ""
     search_query: str | None = None
@@ -71,6 +71,12 @@ class AnswerNodeLLMResponse(BaseModel):
     follow_up_question: str | None = Field(
         ...,
         description="The follow-up question to ask the user when the answer is complete",
+    )
+
+
+class IntroductionNodeLLMResponse(BaseModel):
+    greeting: str = Field(
+        description="The greeting to the user. Rich Console Markup with a nice emoji."
     )
 
 

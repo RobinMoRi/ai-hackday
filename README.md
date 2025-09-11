@@ -38,3 +38,39 @@ stateDiagram-v2
     Decision --> Answer
     Answer --> [*]
 ```
+
+### Setup guide
+
+#### Install uv (skip if you already have it)
+
+`brew install uv`
+
+#### Setup
+
+```bash
+cd /Users/rmr/Documents/repos/private/ai-hackday-pocketflow
+uv add httpx rich && uv sync
+```
+
+#### Environment variables
+
+```bash
+# Add env (append if you already have .env)
+cat >> .env <<'EOF'
+OPENAI_API_KEY=sk-your_openai_key
+LANGFUSE_SECRET_KEY=your_langfuse_secret
+LANGFUSE_PUBLIC_KEY=your_langfuse_public
+LANGFUSE_HOST=http`://cloud.langfuse.com
+USE_LANGFUSE=true
+EOF
+```
+
+If you don’t want Langfuse, set USE_LANGFUSE=false (but keep the keys present to satisfy settings).
+
+#### Run
+
+`uv run python main.py search`
+
+#### (Optional) verbose mode:
+
+`uv run python main.py search --verbose`

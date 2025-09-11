@@ -2,12 +2,25 @@ from datetime import datetime
 from typing import Type, TypeVar
 
 import httpx
+from langfuse import Langfuse
+from langfuse.openai import OpenAI as LangfuseOpenAI
 from openai import OpenAI
 from pydantic import BaseModel
 
 from settings import settings
 
 T = TypeVar("T")
+
+langfuse = None
+if settings.use_langfuse:
+    try:
+        langfuse = Langfuse(
+            secret_key=settings.langfuse_secret_key,
+            public_key=settings.langfuse_public_key,
+            host=settings.langfuse_host,
+        )
+    except Exception:
+        langfuse = None
 
 
 class IPInfoResponse(BaseModel):
@@ -38,7 +51,10 @@ class IPInfo:
 
 class OpenAIClient:
     def __init__(self):
-        self.client = OpenAI(api_key=settings.openai_api_key)
+        if settings.use_langfuse:
+            self.client = LangfuseOpenAI(api_key=settings.openai_api_key)
+        else:
+            self.client = OpenAI(api_key=settings.openai_api_key)
 
     def parse(
         self,
