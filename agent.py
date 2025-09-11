@@ -9,8 +9,9 @@ from ddgs.exceptions import DDGSException
 from pocketflow import Flow, Node
 from rich.console import Console
 
+from actions import ACTION_SPACE
 from api import IPInfo, IPInfoResponse, OpenAIClient
-from prompts import answer_question_prompt, decide_action_prompt
+from prompts import render
 from schemas import (
     AnswerAction,
     AnswerNodeLLMResponse,
@@ -82,16 +83,18 @@ class BaseNode(Node):
 
 class DecisionNode(BaseNode):
     def exec(self, inputs: Shared):
-        prompt = decide_action_prompt.format(
-            question=inputs.question, context=inputs.context
+        prompts = render(
+            prompt_id="decision",
+            shared=inputs,
+            extra={"action_space": [a.model_dump() for a in ACTION_SPACE]},
         )
         response = self.log_call(
             status="Thinking...",
             color="bold green",
             shared=inputs,
             func=self.call_llm,
-            system_prompt=prompt,
-            user_prompt="",
+            system_prompt=prompts.system,
+            user_prompt=prompts.user,
             response_model=DecisionNodeLLMResponse,
         )
 
@@ -125,6 +128,19 @@ class WebSearchNode(BaseNode):
     def exec(self, inputs: Shared) -> str:
         search_client = DDGS()
 
+        normalized = (inputs.search_query or "").strip().lower()
+        if normalized and any(
+            normalized == (q or "").strip().lower()
+            for q in (inputs.search_history or [])
+        ):
+            if inputs.verbose:
+                self.log(
+                    message=f"Skipping duplicate search for '{inputs.search_query}'",
+                    color="bold yellow",
+                    emoji=":wastebasket:",
+                )
+            return ""
+
         try:
             results = self.log_call(
                 status="Searching the web...",
@@ -152,20 +168,22 @@ class WebSearchNode(BaseNode):
 
     def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
-        # Store the search results in our shared whiteboard
 
-        shared_model.context = (
-            shared_model.context
-            + "\n\nSEARCH: "
-            + (shared_model.search_query or "")
-            + "\nRESULTS: "
-            + exec_res
-            if len(exec_res) > 0
-            else "No results found"
-        )
+        if shared_model.search_query:
+            shared_model.search_history = shared_model.search_history or []
+            if shared_model.search_query not in shared_model.search_history:
+                shared_model.search_history.append(shared_model.search_query)
+
+        if exec_res:
+            shared_model.context = (
+                shared_model.context
+                + "\n\nSEARCH: "
+                + (shared_model.search_query or "")
+                + "\nRESULTS: "
+                + exec_res
+            )
 
         self.update_shared(shared, shared_model)
-        # Always go back to the decision node after searching
         return CommonAction.DECIDE
 
 
@@ -225,6 +243,16 @@ class WebPageNode(BaseNode):
     def exec(self, inputs: Shared):
         web_page_url = inputs.web_page_url
 
+        # Skip rereads
+        if web_page_url and web_page_url in (inputs.read_urls or []):
+            if inputs.verbose:
+                self.log(
+                    message=f"Skipping already read web page {web_page_url}",
+                    color="bold yellow",
+                    emoji=":wastebasket:",
+                )
+            return ""
+
         response = self.log_call(
             status="Reading web page...",
             shared=inputs,
@@ -243,11 +271,20 @@ class WebPageNode(BaseNode):
 
     def post(self, shared: dict, prep_res, exec_res: str):
         shared_model = Shared.model_validate(shared)
-        shared_model.context = (
-            shared_model.context
-            + f"\n\nWEB PAGE FOR URL {shared_model.web_page_url}: "
-            + exec_res
-        )
+
+        if exec_res:
+            shared_model.context = (
+                shared_model.context
+                + f"\n\nWEB PAGE FOR URL {shared_model.web_page_url}: "
+                + exec_res
+            )
+
+            # Track read URL
+            if shared_model.web_page_url:
+                shared_model.read_urls = shared_model.read_urls or []
+                if shared_model.web_page_url not in shared_model.read_urls:
+                    shared_model.read_urls.append(shared_model.web_page_url)
+
         self.update_shared(shared, shared_model)
         return CommonAction.DECIDE
 
@@ -255,16 +292,14 @@ class WebPageNode(BaseNode):
 class AnswerNode(BaseNode):
     def exec(self, inputs: Shared):
         # Ask the LLM to create a helpful answer based on our research
-        prompt = answer_question_prompt.format(
-            question=inputs.question, context=inputs.context
-        )
+        prompts = render(prompt_id="answer", shared=inputs)
 
         response = self.log_call(
             status="Drafting answer...",
             shared=inputs,
             func=self.call_llm,
-            system_prompt=prompt,
-            user_prompt="",
+            system_prompt=prompts.system,
+            user_prompt=prompts.user,
             response_model=AnswerNodeLLMResponse,
         )
 

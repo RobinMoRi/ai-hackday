@@ -29,13 +29,14 @@ class Shared(BaseModel):
     user_query: str | None = None
     web_page_url: str | None = None
     follow_up_question: str | None = None
+    search_history: list[str] = []
+    read_urls: list[str] = []
 
     def clear_transient(self):
         self.search_query = None
         self.answer = None
         self.user_query = None
         self.web_page_url = None
-        self.follow_up_question = None
 
 
 class DecisionNodeLLMResponse(BaseModel):

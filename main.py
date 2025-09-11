@@ -16,10 +16,13 @@ console = Console()
 def search(verbose: bool = False):
     agent = Agent()
     console.print(
-        Panel.fit(
-            welcome_message.format(model=settings.model),
+        Panel(
+            renderable=Markdown(
+                welcome_message.format(model=settings.model, app_name=settings.app_name)
+            ),
             border_style="green",
             title_align="left",
+            width=80,
         )
     )
     try:
@@ -28,7 +31,11 @@ def search(verbose: bool = False):
             answer, follow_up_question = agent.run(prompt, verbose=verbose)
             if answer:
                 console.print(
-                    Panel(Markdown(answer), title="Answer", border_style="bright_black")
+                    Panel(
+                        renderable=Markdown(answer),
+                        title="Answer",
+                        border_style="bright_black",
+                    )
                 )
                 prompt = Prompt.ask(f"\n{follow_up_question}\n")
             else:

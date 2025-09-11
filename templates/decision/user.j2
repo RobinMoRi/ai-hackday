@@ -1,0 +1,5 @@
+{{ s.question }}
+{% if s.follow_up_question %}
+Follow-up context: The above is a reply to the previous question:
+"{{ s.follow_up_question }}"
+{% endif %}
