@@ -56,8 +56,13 @@ def render(
     return Rendered(system=sys_tpl.render(**ctx), user=usr_tpl.render(**ctx))
 
 
-welcome_message = """
-[bold]{app_name}[/bold]
+welcome_message = r"""
+[green1]
+ ____    ___   ____   ___   _   _ 
+|  _ \  / _ \ | __ ) |_ _| | \ | |
+| |_) || | | ||  _ \  | |  |  \| |
+|  _ < | |_| || |_) | | | _| |\  |
+|_| \_(_)___(_)____(_)___(_)_| \_| [/green1]
 [bright_black]Research-Oriented Bot & Insight Navigator[/bright_black]
 
 
