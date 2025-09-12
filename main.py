@@ -16,6 +16,16 @@ app = typer.Typer()
 console = Console()
 
 
+@app.callback(invoke_without_command=True)
+def _default(
+    ctx: typer.Context,
+    verbose: bool = typer.Option(False, "--verbose", help="Enable verbose mode"),
+    theme: str = typer.Option("green", "--theme", help="Theme color"),
+):
+    if ctx.invoked_subcommand is None:
+        search(verbose=verbose, theme=theme)
+
+
 @app.command()
 def search(verbose: bool = False, theme: str = "green"):
     agent = Agent()
@@ -80,6 +90,8 @@ def search(verbose: bool = False, theme: str = "green"):
                 )
                 agent.reset()
                 prompt = Prompt.ask("\nLet's start over. What would you like to ask?\n")
+            except KeyboardInterrupt as e:
+                raise e
 
     except KeyboardInterrupt:
         console.print("\n[bright_black]Goodbye![/bright_black]")
