@@ -78,3 +78,6 @@ If you don’t want Langfuse, set USE_LANGFUSE=false (but keep the keys present 
 
 #### Run
 `robotin`
+
+### Example usage
+<img width="947" height="788" alt="image" src="https://github.com/user-attachments/assets/7c9f60e6-92dd-47ac-9394-a24896e96829" />
