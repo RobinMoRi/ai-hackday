@@ -175,7 +175,7 @@ class WebSearchNode(BaseNode):
 
         if inputs.verbose:
             self.log(
-                message=f"Search complete for '{inputs.search_query}'",
+                message=f"Search complete for [{inputs.theme}]'{inputs.search_query}'",
                 emoji=":white_check_mark:",
             )
 
@@ -213,7 +213,7 @@ class LocationSearchNode(BaseNode):
 
         if inputs.verbose:
             self.log(
-                message=f"User is located in: '{ip_info.region}'. Date and time: '{ip_info.datetime}'",
+                message=f"User is located in: [{inputs.theme}]'{ip_info.region}'[/{inputs.theme}]. Date and time: [{inputs.theme}]'{ip_info.datetime}'[/{inputs.theme}]",
             )
 
         return ip_info

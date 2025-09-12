@@ -57,12 +57,12 @@ def render(
 
 
 welcome_message = r"""
-[green1]
+[{theme}]
  ____    ___   ____   ___   _   _ 
 |  _ \  / _ \ | __ ) |_ _| | \ | |
 | |_) || | | ||  _ \  | |  |  \| |
 |  _ < | |_| || |_) | | | _| |\  |
-|_| \_(_)___(_)____(_)___(_)_| \_| [/green1]
+|_| \_(_)___(_)____(_)___(_)_| \_| [/{theme}]
 [bright_black]Research-Oriented Bot & Insight Navigator[/bright_black]
 
 

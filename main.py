@@ -45,9 +45,7 @@ def search(verbose: bool = False, theme: str = "green"):
             )
         console.print(
             Panel(
-                renderable=welcome_message.format(
-                    model=settings.model, app_name=settings.app_name
-                ),
+                renderable=welcome_message.format(model=settings.model, theme=theme),
                 border_style=theme,
                 title_align="left",
                 width=80,
