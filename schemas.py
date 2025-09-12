@@ -31,6 +31,7 @@ class Shared(BaseModel):
     follow_up_question: str | None = None
     search_history: list[str] = []
     read_urls: list[str] = []
+    theme: str = "green"
 
     def clear_transient(self):
         self.search_query = None

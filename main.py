@@ -17,32 +17,38 @@ console = Console()
 
 
 @app.command()
-def search(verbose: bool = False):
+def search(verbose: bool = False, theme: str = "green"):
     agent = Agent()
     openai_client = OpenAIClient()
 
-    console.print(
-        Panel(
-            renderable=welcome_message.format(
-                model=settings.model, app_name=settings.app_name
-            ),
-            border_style="green",
-            title_align="left",
-            width=80,
-        )
-    )
     try:
         rendered = render("introduction", Shared())
-        with console.status("Initializing...") if verbose else nullcontext():
+        with (
+            console.status("Preparing", spinner="point", spinner_style=theme)
+            if verbose
+            else nullcontext()
+        ):
             response = openai_client.parse(
                 system_prompt=rendered.system,
                 user_prompt=rendered.user,
                 response_model=IntroductionNodeLLMResponse,
             )
+        console.print(
+            Panel(
+                renderable=welcome_message.format(
+                    model=settings.model, app_name=settings.app_name
+                ),
+                border_style=theme,
+                title_align="left",
+                width=80,
+            )
+        )
         prompt = Prompt.ask(f"\n{response.greeting}\n")
         while True:
             try:
-                answer, follow_up_question = agent.run(prompt, verbose=verbose)
+                answer, follow_up_question = agent.run(
+                    prompt, verbose=verbose, theme=theme
+                )
                 if answer:
                     console.print(
                         Panel(

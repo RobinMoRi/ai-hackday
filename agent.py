@@ -62,11 +62,24 @@ class BaseNode(Node):
         old_shared.clear()
         old_shared.update(new_shared.model_dump())
 
-    def log(self, message: str, color: str | None = None, emoji: str | None = None):
+    def log(
+        self,
+        message: str,
+        color: str | None = None,
+        emoji: str | None = None,
+    ):
         return console.log(format_message(message, color, emoji))
 
-    def status(self, message: str, color: str | None = None, emoji: str | None = None):
-        return console.status(format_message(message, color, emoji))
+    def status(
+        self,
+        message: str,
+        color: str | None = None,
+        emoji: str | None = None,
+        theme: str = "green",
+    ):
+        return console.status(
+            format_message(message, color, emoji), spinner="point", spinner_style=theme
+        )
 
     def log_call(
         self,
@@ -79,7 +92,7 @@ class BaseNode(Node):
         **kwargs: P.kwargs,
     ) -> R:
         if shared.verbose:
-            with self.status(status, color=color, emoji=emoji):
+            with self.status(status, color=color, emoji=emoji, theme=shared.theme):
                 response = func(*args, **kwargs)
             return response
         return func(*args, **kwargs)
@@ -93,8 +106,7 @@ class DecisionNode(BaseNode):
             extra={"action_space": [a.model_dump() for a in ACTION_SPACE]},
         )
         response = self.log_call(
-            status="Thinking...",
-            color="bold green",
+            status="Thinking",
             shared=inputs,
             func=self.call_llm,
             system_prompt=prompts.system,
@@ -147,8 +159,7 @@ class WebSearchNode(BaseNode):
 
         try:
             results = self.log_call(
-                status="Searching the web...",
-                color="bold green",
+                status="Searching the web",
                 shared=inputs,
                 func=search_client.text,
                 query=inputs.search_query,
@@ -195,8 +206,7 @@ class LocationSearchNode(BaseNode):
         ip_info = IPInfo()
 
         ip_info = self.log_call(
-            status="Getting user location...",
-            color="bold green",
+            status="Getting user location",
             shared=inputs,
             func=ip_info.get_ip_info,
         )
@@ -254,7 +264,7 @@ class WebPageNode(BaseNode):
             return ""
 
         response = self.log_call(
-            status="Reading web page...",
+            status="Reading web page",
             shared=inputs,
             func=httpx.get,
             url=web_page_url,
@@ -295,7 +305,7 @@ class AnswerNode(BaseNode):
         prompts = render(prompt_id="answer", shared=inputs)
 
         response = self.log_call(
-            status="Drafting answer...",
+            status="Drafting answer",
             shared=inputs,
             func=self.call_llm,
             system_prompt=prompts.system,
@@ -348,19 +358,24 @@ class Agent:
         self.shared_dict = Shared(verbose=False).model_dump()
         self.flow = Flow(start=self.decide)
 
-    def run(self, query: str, verbose: bool = False):
+    def run(self, query: str, verbose: bool = False, theme: str = "green"):
         if not self.shared_dict:
-            self.shared_dict = Shared(question=query, verbose=verbose).model_dump()
+            self.shared_dict = Shared(
+                question=query, verbose=verbose, theme=theme
+            ).model_dump()
         else:
             shared_model = Shared.model_validate(self.shared_dict)
             shared_model.clear_transient()
             shared_model.question = query
             shared_model.verbose = verbose or shared_model.verbose
+            shared_model.theme = theme
             self.shared_dict.clear()
             self.shared_dict.update(shared_model.model_dump())
 
         with (
-            console.status("[bold green]Running agent...")
+            console.status(
+                f"[bold {theme}]Running agent", spinner="point", spinner_style=theme
+            )
             if not verbose
             else nullcontext()
         ):
