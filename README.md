@@ -56,6 +56,8 @@ stateDiagram-v2
 
 ```bash
 cd /Users/rmr/Documents/repos/private/ai-hackday-pocketflow
+uv venv
+source .venv/bin/activate
 uv sync
 ```
 
@@ -75,4 +77,4 @@ EOF
 If you don’t want Langfuse, set USE_LANGFUSE=false (but keep the keys present to satisfy settings).
 
 #### Run
-`source /Users/rmr/.virtualenvs/ai-doc-extractor-ui/bin/activate && robotin`
+`robotin`
