@@ -20,14 +20,14 @@ console = Console()
 def _default(
     ctx: typer.Context,
     verbose: bool = typer.Option(False, "--verbose", help="Enable verbose mode"),
-    theme: str = typer.Option("green", "--theme", help="Theme color"),
+    theme: str = typer.Option("medium_purple2", "--theme", help="Theme color"),
 ):
     if ctx.invoked_subcommand is None:
         search(verbose=verbose, theme=theme)
 
 
 @app.command()
-def search(verbose: bool = False, theme: str = "green"):
+def search(verbose: bool = False, theme: str = "medium_purple2"):
     agent = Agent()
     openai_client = OpenAIClient()
 
