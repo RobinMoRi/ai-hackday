@@ -1,3 +1,10 @@
+<img width="569" height="413" alt="image" src="https://github.com/user-attachments/assets/0c31a98a-6e1f-4123-87aa-d1c2725ba293" />
+
+## R.O.B.I.N
+Research-Oriented Bot & Insight Navigator
+
+CLI using pocketflow to answer user query. It can make decisions such as researching the web, read web pages or prompting the user for further context.
+
 ### Pocketflow
 
 LLM Agents are graphs...
@@ -49,7 +56,7 @@ stateDiagram-v2
 
 ```bash
 cd /Users/rmr/Documents/repos/private/ai-hackday-pocketflow
-uv add httpx rich && uv sync
+uv sync
 ```
 
 #### Environment variables
@@ -68,9 +75,4 @@ EOF
 If you don’t want Langfuse, set USE_LANGFUSE=false (but keep the keys present to satisfy settings).
 
 #### Run
-
-`uv run python main.py search`
-
-#### (Optional) verbose mode:
-
-`uv run python main.py search --verbose`
+`source /Users/rmr/.virtualenvs/ai-doc-extractor-ui/bin/activate && robotin`
