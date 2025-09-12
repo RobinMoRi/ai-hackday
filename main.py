@@ -43,7 +43,10 @@ def search(verbose: bool = False, theme: str = "green"):
                 width=80,
             )
         )
-        prompt = Prompt.ask(f"\n{response.greeting}\n")
+        prompt = typer.prompt(
+            f"\n{response.greeting}\n",
+            prompt_suffix=">",
+        )
         while True:
             try:
                 answer, follow_up_question = agent.run(
@@ -58,7 +61,7 @@ def search(verbose: bool = False, theme: str = "green"):
                         )
                     )
                     follow_up = follow_up_question if follow_up_question else ""
-                    prompt = Prompt.ask(f"\n{follow_up}\n")
+                    prompt = typer.prompt(f"\n{follow_up}\n", prompt_suffix=">")
                 else:
                     console.print(
                         Panel(
