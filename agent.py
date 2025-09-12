@@ -155,7 +155,7 @@ class WebSearchNode(BaseNode):
                     color="bold yellow",
                     emoji=":wastebasket:",
                 )
-            return ""
+            return f"Duplicate search skipped: '{inputs.search_query}'. This query was already searched. Choose a meaningfully different query or read one of the URLs listed above."
 
         try:
             results = self.log_call(
@@ -261,7 +261,7 @@ class WebPageNode(BaseNode):
                     color="bold yellow",
                     emoji=":wastebasket:",
                 )
-            return ""
+            return f"Duplicate read skipped for URL {web_page_url}. This page was already read. Pick a different URL from search results or proceed to answering."
 
         response = self.log_call(
             status="Reading web page",
@@ -320,6 +320,13 @@ class AnswerNode(BaseNode):
         shared_model = Shared.model_validate(shared)
         shared_model.answer = exec_res.answer
         shared_model.follow_up_question = exec_res.follow_up_question
+
+        # Track answer history (cap to last 5 to control context size)
+        if exec_res.answer:
+            shared_model.answers_history = shared_model.answers_history or []
+            shared_model.answers_history.append(exec_res.answer)
+            if len(shared_model.answers_history) > 5:
+                shared_model.answers_history = shared_model.answers_history[-5:]
 
         self.update_shared(shared, shared_model)
 

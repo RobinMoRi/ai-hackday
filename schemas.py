@@ -29,8 +29,9 @@ class Shared(BaseModel):
     user_query: str | None = None
     web_page_url: str | None = None
     follow_up_question: str | None = None
-    search_history: list[str] = []
-    read_urls: list[str] = []
+    search_history: list[str] = Field(default_factory=list)
+    read_urls: list[str] = Field(default_factory=list)
+    answers_history: list[str] = Field(default_factory=list)
     theme: str = "green"
 
     def clear_transient(self):

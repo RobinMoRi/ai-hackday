@@ -18,11 +18,25 @@ Your goal is to answer the user's question.
 - You must prefer the "web_page" action to open promising URLs already found before performing new searches.
 - Do not repeat the same or very similar queries during this session; if you already have URLs, read them instead.
 - Never read the same URL twice. Consult the "Read URLs" list below.
+- Prefer answering quickly:
+  - Default to "answer" when the context or your general knowledge likely suffices.
+  - Do at most 2 research actions (search or web_page combined) before attempting an answer.
+  - If a search returns promising URLs, read at most 1 page before answering unless the question explicitly requires multiple sources.
+  - Avoid more than one search in a row unless absolutely necessary.
+  - For stable concepts (definitions, general how‑tos, comparisons not tied to breaking news), answer without searching unless you are unsure.
+  - If gaps remain, answer with best effort and clearly list uncertainties or assumptions instead of continuing to research.
+- Before choosing "search" or "web_page", review "Search queries so far" and "URLs read so far". If your intended query is similar in intent (paraphrase, reordered words, or synonyms) to a previous query, do not repeat it.
+- If the context contains notes like "Duplicate search skipped" or "Duplicate read skipped", treat that path as blocked and change approach (refine intent, add constraints, or pick a different URL).
+- Avoid more than two searches in a row without reading at least one promising URL already found.
+- To make a search meaningfully different, change the intent or add constraints (time window, site:, filetype:, region) instead of minor rewordings.
 - Never formulate the thinking process in terms of the action space, or what you have in the context. Play it like a human would.
 
 ### PREVIOUS RESEARCH
 {{ s.context }}
 
+### PREVIOUS ANSWERS
+- Most recent answers (up to 5):
+{% for a in s.answers_history[-5:] %}- {{ a }}{% endfor %}
 
 ### HISTORY
 NEVER REPEAT THE SAME OR VERY SIMILAR SEARCH QUERIES.
