@@ -80,6 +80,9 @@ def search(verbose: bool = False, theme: str = "green"):
                             border_style="red",
                         )
                     )
+            except (KeyboardInterrupt, typer.Abort):
+                console.print("\n[bright_black]Goodbye![/bright_black]")
+                return
             except Exception as e:
                 console.print(
                     Panel(
@@ -90,10 +93,8 @@ def search(verbose: bool = False, theme: str = "green"):
                 )
                 agent.reset()
                 prompt = Prompt.ask("\nLet's start over. What would you like to ask?\n")
-            except KeyboardInterrupt as e:
-                raise e
 
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, typer.Abort):
         console.print("\n[bright_black]Goodbye![/bright_black]")
 
 
